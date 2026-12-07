@@ -353,8 +353,8 @@
 
                 <TextView
                     android:id="@+id/btnUpdate"
-                    style="@style/TopButton"
-                    android:text="@string/update_app"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/update_app"
                     android:drawableStart="@drawable/ic_update"
                     android:nextFocusDown="@+id/grid" />
 
