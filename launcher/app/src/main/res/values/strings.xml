@@ -158,4 +158,15 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <string name="update_app">Update</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_title">CleanYourTV Update</string>
+    <string name="update_up_to_date">Already up to date (%1$s · vc%2$d).</string>
+    <string name="update_available_apk">New version %1$s (vc%2$d) is available.\nCurrent: %3$s (vc%4$d)\n\n%5$s</string>
+    <string name="update_available_source">New version %1$s is available on GitHub (current: %2$s).\n\nUpstream releases do not include an APK file. Run update-and-install.ps1 on your PC to pull the update, keep your custom fonts &amp; buttons, and install to the TV.\n\n%3$s</string>
+    <string name="update_downloading">Downloading %1$s…</string>
+    <string name="update_installing">Installing update…</string>
+    <string name="update_install_action">Download &amp; Install</string>
+    <string name="update_close">Close</string>
+    <string name="update_error">Could not check for updates: %1$s</string>
 </resources>

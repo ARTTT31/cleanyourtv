@@ -71,4 +71,15 @@
     <string name="clock_format_system">ระบบ</string>
     <string name="clock_format_12">12 ชั่วโมง</string>
     <string name="clock_format_24">24 ชั่วโมง</string>
+    <string name="update_app">อัปเดต</string>
+    <string name="update_checking">กำลังเช็คอัปเดต…</string>
+    <string name="update_title">อัปเดต CleanYourTV</string>
+    <string name="update_up_to_date">เป็นเวอร์ชันล่าสุดแล้ว (%1$s · vc%2$d)</string>
+    <string name="update_available_apk">พบเวอร์ชันใหม่ %1$s (vc%2$d)\nเวอร์ชันปัจจุบัน: %3$s (vc%4$d)\n\n%5$s</string>
+    <string name="update_available_source">พบเวอร์ชันใหม่ %1$s บน GitHub (ปัจจุบัน: %2$s)\n\nรีโปต้นทางไม่ได้แนบไฟล์ APK ใน Release ให้รันสคริปต์ update-and-install.ps1 บนคอมเพื่อดึงอัปเดตโดยไม่ทับฟอนต์และปุ่มที่แก้ไว้\n\n%3$s</string>
+    <string name="update_downloading">กำลังดาวน์โหลด %1$s…</string>
+    <string name="update_installing">กำลังติดตั้งอัปเดต…</string>
+    <string name="update_install_action">ดาวน์โหลดและติดตั้ง</string>
+    <string name="update_close">ปิด</string>
+    <string name="update_error">เช็คอัปเดตไม่สำเร็จ: %1$s</string>
 </resources>
