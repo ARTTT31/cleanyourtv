@@ -3780,11 +3780,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 return;
             } catch (SecurityException ignored) {
             }
-        }
-        if (InputKeyService.running != null) {
-            InputKeyService.running.performGlobalAction(
-                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
-            return;
+            if (InputKeyService.openPowerDialogAndSelect("รีสตาร์ท", "restart", "reboot", "เริ่มใหม่")) {
+                return;
+            }
+        } else {
+            if (InputKeyService.openPowerDialogAndSelect("ปิดเครื่อง", "power off", "shut down", "shutdown")) {
+                return;
+            }
         }
         if (HomeKeyService.canOpenPowerMenu()) {
             HomeKeyService.openPowerMenu();

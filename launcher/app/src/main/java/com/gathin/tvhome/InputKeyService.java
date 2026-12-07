@@ -3,9 +3,15 @@ package com.gathin.tvhome;
 import android.accessibilityservice.AccessibilityService;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -108,5 +114,77 @@ public class InputKeyService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+    }
+
+    /**
+     * Opens the system Power Dialog and attempts to auto-select a matching action button
+     * (e.g. "รีสตาร์ท" or "ปิดเครื่อง") plus any follow-up confirmation dialog.
+     */
+    static boolean openPowerDialogAndSelect(String... labels) {
+        InputKeyService svc = running;
+        if (svc == null) return false;
+        if (!svc.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)) return false;
+        Handler h = new Handler(Looper.getMainLooper());
+        boolean[] clicked = {false};
+        long[] delays = {450L, 900L, 1400L};
+        for (long delay : delays) {
+            h.postDelayed(() -> {
+                if (clicked[0] || running != svc) return;
+                if (svc.clickMatchingNode(labels)) {
+                    clicked[0] = true;
+                    String[] confirm = new String[labels.length + 3];
+                    System.arraycopy(labels, 0, confirm, 0, labels.length);
+                    confirm[labels.length] = "ตกลง";
+                    confirm[labels.length + 1] = "ยืนยัน";
+                    confirm[labels.length + 2] = "ok";
+                    h.postDelayed(() -> {
+                        if (running == svc) svc.clickMatchingNode(confirm);
+                    }, 650L);
+                }
+            }, delay);
+        }
+        return true;
+    }
+
+    private boolean clickMatchingNode(String... labels) {
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows != null) {
+            for (AccessibilityWindowInfo w : windows) {
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root != null && findAndClick(root, labels)) return true;
+            }
+        }
+        AccessibilityNodeInfo active = getRootInActiveWindow();
+        return active != null && findAndClick(active, labels);
+    }
+
+    private static boolean findAndClick(AccessibilityNodeInfo node, String... labels) {
+        if (node == null) return false;
+        CharSequence txt = node.getText();
+        CharSequence desc = node.getContentDescription();
+        if (matchesAny(txt, labels) || matchesAny(desc, labels)) {
+            AccessibilityNodeInfo target = node;
+            while (target != null && !target.isClickable()) {
+                target = target.getParent();
+            }
+            if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
+            }
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null && findAndClick(child, labels)) return true;
+        }
+        return false;
+    }
+
+    private static boolean matchesAny(CharSequence cs, String... labels) {
+        if (cs == null) return false;
+        String s = cs.toString().toLowerCase(Locale.ROOT);
+        for (String label : labels) {
+            if (s.contains(label.toLowerCase(Locale.ROOT))) return true;
+        }
+        return false;
     }
 }
