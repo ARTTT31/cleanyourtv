@@ -185,6 +185,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View clockBlock;
     private View btnUpdate;
     private View btnInputs;
+    private View btnPower;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
     private TextView btnWifi;
@@ -837,8 +838,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnUpdate = findViewById(R.id.btnUpdate);
         btnInputs = findViewById(R.id.btnInputs);
         View btnSettings = findViewById(R.id.btnSettings);
+        btnPower = findViewById(R.id.btnPower);
         btnUpdate.setOnClickListener(v -> UpdateChecker.check(this));
         btnInputs.setOnClickListener(v -> showInputs());
+        btnPower.setOnClickListener(v -> showPowerMenu());
         btnWifi.setOnClickListener(v -> openNetworkPill());
         btnVpn.setOnClickListener(v -> openVpnPill());
         btnWifi.setOnLongClickListener(v -> {
@@ -931,8 +934,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             int firstButton = btnUpdate.getVisibility() == View.VISIBLE ? R.id.btnUpdate
                     : (btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId());
-            int leftButton = rtlMenuBar ? R.id.btnSettings : firstButton;
-            int rightButton = rtlMenuBar ? firstButton : R.id.btnSettings;
+            int lastButton = btnPower.getVisibility() == View.VISIBLE ? R.id.btnPower : R.id.btnSettings;
+            int leftButton = rtlMenuBar ? lastButton : firstButton;
+            int rightButton = rtlMenuBar ? firstButton : lastButton;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v.getId() == leftButton;
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
@@ -941,11 +945,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
+        btnPower.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnUpdate, btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnUpdate, btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings, btnPower));
             pills.addAll(topAppButtons);
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
@@ -3752,6 +3757,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         popup.setWidth(Math.max((int) (220 * density), Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
         dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
         rows.getChildAt(0).requestFocus();
+    }
+
+    private void showPowerMenu() {
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (180 * density));
+        addSettingsMenuRow(rows, popup, R.string.power_shutdown, () -> triggerPowerAction(false));
+        addSettingsMenuRow(rows, popup, R.string.power_restart, () -> triggerPowerAction(true));
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (180 * density), panel.getMeasuredWidth()));
+        dropIn(popup, panel, btnPower, getResources().getBoolean(R.bool.rtl_menu_bar)
+                ? Gravity.START : Gravity.END);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void triggerPowerAction(boolean restart) {
+        if (restart) {
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) pm.reboot(null);
+                return;
+            } catch (SecurityException ignored) {
+            }
+        }
+        if (InputKeyService.running != null) {
+            InputKeyService.running.performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
+            return;
+        }
+        if (HomeKeyService.canOpenPowerMenu()) {
+            HomeKeyService.openPowerMenu();
+            return;
+        }
+        open(systemIntent(Settings.ACTION_DEVICE_INFO_SETTINGS));
     }
 
     /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */

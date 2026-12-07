@@ -82,4 +82,6 @@
     <string name="update_install_action">ดาวน์โหลดและติดตั้ง</string>
     <string name="update_close">ปิด</string>
     <string name="update_error">เช็คอัปเดตไม่สำเร็จ: %1$s</string>
+    <string name="power_shutdown">ปิดเครื่อง</string>
+    <string name="power_restart">รีสตาร์ท</string>
 </resources>

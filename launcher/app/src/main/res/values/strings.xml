@@ -169,4 +169,6 @@
     <string name="update_install_action">Download &amp; Install</string>
     <string name="update_close">Close</string>
     <string name="update_error">Could not check for updates: %1$s</string>
+    <string name="power_shutdown">Power off</string>
+    <string name="power_restart">Restart</string>
 </resources>
