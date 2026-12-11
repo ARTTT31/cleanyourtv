@@ -9,12 +9,18 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.Window;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -27,6 +33,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -34,7 +41,7 @@ import java.util.regex.Pattern;
 
 /**
  * Checks GitHub (ARTTT31/cleanyourtv) for newer custom/tcl CleanYourTV releases.
- * Downloads the signed APK asset and installs it via PackageInstaller.
+ * Displays a glass-panel dialog for checking, update details, download progress, and PackageInstaller handoff.
  */
 final class UpdateChecker {
 
@@ -52,7 +59,30 @@ final class UpdateChecker {
     }
 
     static void check(Activity activity, View badge) {
-        Toast.makeText(activity, R.string.update_checking, Toast.LENGTH_SHORT).show();
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+
+        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_update, null);
+        ProgressBar spinner = view.findViewById(R.id.updateSpinner);
+        TextView body = view.findViewById(R.id.updateBody);
+        ProgressBar progressBar = view.findViewById(R.id.updateProgressBar);
+        TextView subtext = view.findViewById(R.id.updateSubtext);
+        TextView btnClose = view.findViewById(R.id.btnUpdateClose);
+        TextView btnInstall = view.findViewById(R.id.btnUpdateInstall);
+
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setView(view)
+                .create();
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int widthPx = (int) (480 * activity.getResources().getDisplayMetrics().density);
+            window.setLayout(widthPx, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        btnClose.requestFocus();
+
         EXECUTOR.execute(() -> {
             try {
                 Result result = fetchLatest(activity);
@@ -61,20 +91,19 @@ final class UpdateChecker {
                     if (badge != null) {
                         badge.setVisibility(result.hasUpdate ? View.VISIBLE : View.GONE);
                     }
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        showResultDialog(activity, result);
-                    }
+                    if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
+                    bindResult(activity, dialog, spinner, body, progressBar, subtext, btnClose, btnInstall, result);
                 });
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 MAIN.post(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        new AlertDialog.Builder(activity)
-                                .setTitle(R.string.update_title)
-                                .setMessage(activity.getString(R.string.update_error, msg))
-                                .setPositiveButton(R.string.update_close, null)
-                                .show();
-                    }
+                    if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
+                    spinner.setVisibility(View.GONE);
+                    progressBar.setVisibility(View.GONE);
+                    subtext.setVisibility(View.GONE);
+                    body.setText(activity.getString(R.string.update_error, msg));
+                    btnInstall.setVisibility(View.GONE);
+                    btnClose.requestFocus();
                 });
             }
         });
@@ -97,6 +126,42 @@ final class UpdateChecker {
                 // Silent check: keep existing badge state on transient network errors.
             }
         });
+    }
+
+    private static void bindResult(Activity activity, AlertDialog dialog, ProgressBar spinner,
+                                   TextView body, ProgressBar progressBar, TextView subtext,
+                                   TextView btnClose, TextView btnInstall, Result r) {
+        spinner.setVisibility(View.GONE);
+        progressBar.setVisibility(View.GONE);
+
+        if (!r.hasUpdate) {
+            body.setText(activity.getString(R.string.update_up_to_date, r.currentName, r.currentCode));
+            subtext.setVisibility(View.GONE);
+            btnInstall.setVisibility(View.GONE);
+            btnClose.requestFocus();
+            return;
+        }
+
+        if (r.apkUrl != null) {
+            body.setText(activity.getString(R.string.update_available_apk,
+                    r.remoteDisplay, r.remoteCode, r.currentName, r.currentCode, r.releaseTitle));
+            if (r.apkName != null) {
+                subtext.setText(r.apkName);
+                subtext.setVisibility(View.VISIBLE);
+            } else {
+                subtext.setVisibility(View.GONE);
+            }
+            btnInstall.setVisibility(View.VISIBLE);
+            btnInstall.setOnClickListener(v ->
+                    downloadAndInstall(activity, dialog, spinner, body, progressBar, subtext, btnClose, btnInstall, r));
+            btnInstall.requestFocus();
+        } else {
+            body.setText(activity.getString(R.string.update_available_source,
+                    r.remoteDisplay, r.currentName + " (vc" + r.currentCode + ")", r.releaseTitle));
+            subtext.setVisibility(View.GONE);
+            btnInstall.setVisibility(View.GONE);
+            btnClose.requestFocus();
+        }
     }
 
     private static Result fetchLatest(Activity activity) throws Exception {
@@ -151,37 +216,9 @@ final class UpdateChecker {
         return new Result(currentName, currentCode, displayRemote, remoteCode, releaseTitle, apkUrl, apkName, hasUpdate);
     }
 
-    private static void showResultDialog(Activity activity, Result r) {
-        if (!r.hasUpdate) {
-            new AlertDialog.Builder(activity)
-                    .setTitle(R.string.update_title)
-                    .setMessage(activity.getString(R.string.update_up_to_date, r.currentName, r.currentCode))
-                    .setPositiveButton(R.string.update_close, null)
-                    .show();
-            return;
-        }
-
-        if (r.apkUrl != null) {
-            String msg = activity.getString(R.string.update_available_apk,
-                    r.remoteDisplay, r.remoteCode, r.currentName, r.currentCode, r.releaseTitle);
-            new AlertDialog.Builder(activity)
-                    .setTitle(R.string.update_title)
-                    .setMessage(msg)
-                    .setPositiveButton(R.string.update_install_action, (d, w) -> downloadAndInstall(activity, r))
-                    .setNegativeButton(R.string.update_close, null)
-                    .show();
-        } else {
-            String msg = activity.getString(R.string.update_available_source,
-                    r.remoteDisplay, r.currentName + " (vc" + r.currentCode + ")", r.releaseTitle);
-            new AlertDialog.Builder(activity)
-                    .setTitle(R.string.update_title)
-                    .setMessage(msg)
-                    .setPositiveButton(R.string.update_close, null)
-                    .show();
-        }
-    }
-
-    private static void downloadAndInstall(Activity activity, Result r) {
+    private static void downloadAndInstall(Activity activity, AlertDialog dialog, ProgressBar spinner,
+                                           TextView body, ProgressBar progressBar, TextView subtext,
+                                           TextView btnClose, TextView btnInstall, Result r) {
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
             Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName()));
@@ -189,7 +226,14 @@ final class UpdateChecker {
             return;
         }
         String label = r.apkName != null ? r.apkName : r.remoteDisplay;
-        Toast.makeText(activity, activity.getString(R.string.update_downloading, label), Toast.LENGTH_LONG).show();
+        spinner.setVisibility(View.VISIBLE);
+        body.setText(activity.getString(R.string.update_downloading, label));
+        progressBar.setVisibility(View.VISIBLE);
+        progressBar.setIndeterminate(true);
+        subtext.setVisibility(View.GONE);
+        btnInstall.setVisibility(View.GONE);
+        btnClose.requestFocus();
+
         EXECUTOR.execute(() -> {
             HttpURLConnection conn = null;
             try {
@@ -202,6 +246,7 @@ final class UpdateChecker {
                 int code = conn.getResponseCode();
                 if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
 
+                long totalBytes = conn.getContentLengthLong();
                 PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                         PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -218,6 +263,9 @@ final class UpdateChecker {
                                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 appCtx.startActivity(confirm);
                             }
+                            MAIN.post(() -> {
+                                if (dialog.isShowing()) dialog.dismiss();
+                            });
                             return;
                         }
                         try {
@@ -231,11 +279,12 @@ final class UpdateChecker {
                             String msg = err != null && !err.isEmpty() ? err : ("status " + status);
                             MAIN.post(() -> {
                                 if (!activity.isFinishing() && !activity.isDestroyed()) {
-                                    new AlertDialog.Builder(activity)
-                                            .setTitle(R.string.update_title)
-                                            .setMessage(activity.getString(R.string.update_error, msg))
-                                            .setPositiveButton(R.string.update_close, null)
-                                            .show();
+                                    spinner.setVisibility(View.GONE);
+                                    progressBar.setVisibility(View.GONE);
+                                    subtext.setVisibility(View.GONE);
+                                    body.setText(activity.getString(R.string.update_error, msg));
+                                    if (!dialog.isShowing()) dialog.show();
+                                    btnClose.requestFocus();
                                 }
                             });
                         }
@@ -250,11 +299,29 @@ final class UpdateChecker {
 
                 try (PackageInstaller.Session session = installer.openSession(sessionId);
                      InputStream in = conn.getInputStream();
-                     OutputStream out = session.openWrite("update.apk", 0, -1)) {
+                     OutputStream out = session.openWrite("update.apk", 0, totalBytes > 0 ? totalBytes : -1)) {
                     byte[] buf = new byte[16384];
+                    long downloaded = 0;
+                    long lastUiUpdate = 0;
                     int read;
                     while ((read = in.read(buf)) != -1) {
                         out.write(buf, 0, read);
+                        downloaded += read;
+                        long now = System.currentTimeMillis();
+                        if (totalBytes > 0 && now - lastUiUpdate > 120) {
+                            lastUiUpdate = now;
+                            int pct = (int) Math.min(100, (downloaded * 100L) / totalBytes);
+                            double dlMb = downloaded / (1024.0 * 1024.0);
+                            double totMb = totalBytes / (1024.0 * 1024.0);
+                            MAIN.post(() -> {
+                                if (dialog.isShowing()) {
+                                    progressBar.setIndeterminate(false);
+                                    progressBar.setProgress(pct);
+                                    subtext.setText(String.format(Locale.US, "%d%% (%.2f / %.2f MB)", pct, dlMb, totMb));
+                                    subtext.setVisibility(View.VISIBLE);
+                                }
+                            });
+                        }
                     }
                     session.fsync(out);
                     Intent intent = new Intent(action).setPackage(activity.getPackageName());
@@ -262,18 +329,25 @@ final class UpdateChecker {
                             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE
                             : PendingIntent.FLAG_UPDATE_CURRENT;
                     PendingIntent pi = PendingIntent.getBroadcast(appCtx, sessionId, intent, flags);
-                    MAIN.post(() -> Toast.makeText(appCtx, R.string.update_installing, Toast.LENGTH_SHORT).show());
+                    MAIN.post(() -> {
+                        if (dialog.isShowing()) {
+                            progressBar.setIndeterminate(true);
+                            body.setText(R.string.update_installing);
+                            subtext.setVisibility(View.GONE);
+                        }
+                    });
                     session.commit(pi.getIntentSender());
                 }
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 MAIN.post(() -> {
                     if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        new AlertDialog.Builder(activity)
-                                .setTitle(R.string.update_title)
-                                .setMessage(activity.getString(R.string.update_error, msg))
-                                .setPositiveButton(R.string.update_close, null)
-                                .show();
+                        spinner.setVisibility(View.GONE);
+                        progressBar.setVisibility(View.GONE);
+                        subtext.setVisibility(View.GONE);
+                        body.setText(activity.getString(R.string.update_error, msg));
+                        if (!dialog.isShowing()) dialog.show();
+                        btnClose.requestFocus();
                     }
                 });
             } finally {

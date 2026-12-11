@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/glass_panel"
+    android:elevation="12dp"
+    android:orientation="vertical"
+    android:paddingStart="28dp"
+    android:paddingTop="24dp"
+    android:paddingEnd="28dp"
+    android:paddingBottom="22dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_update"
+            android:tint="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/updateTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="@string/font_medium"
+            android:letterSpacing="-0.01"
+            android:singleLine="true"
+            android:text="@string/update_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="22sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/updateStatusRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ProgressBar
+            android:id="@+id/updateSpinner"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="12dp"
+            android:indeterminate="true"
+            android:indeterminateTint="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/updateBody"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@string/font_body"
+            android:lineSpacingExtra="4sp"
+            android:text="@string/update_checking"
+            android:textColor="#D9FFFFFF"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/updateProgressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="14dp"
+        android:max="100"
+        android:progress="0"
+        android:progressBackgroundTint="#26FFFFFF"
+        android:progressTint="#FFFFFFFF"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/updateSubtext"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFamily="@string/font_body"
+        android:textColor="#8CFFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnUpdateClose"
+            style="@style/TopButton"
+            android:layout_marginStart="0dp"
+            android:nextFocusUp="@+id/btnUpdateClose"
+            android:nextFocusDown="@+id/btnUpdateClose"
+            android:nextFocusLeft="@+id/btnUpdateClose"
+            android:nextFocusRight="@+id/btnUpdateInstall"
+            android:text="@string/update_close" />
+
+        <TextView
+            android:id="@+id/btnUpdateInstall"
+            style="@style/TopButton"
+            android:nextFocusUp="@+id/btnUpdateInstall"
+            android:nextFocusDown="@+id/btnUpdateInstall"
+            android:nextFocusLeft="@+id/btnUpdateClose"
+            android:nextFocusRight="@+id/btnUpdateInstall"
+            android:text="@string/update_install_action"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>
