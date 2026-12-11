@@ -1,0 +1,94 @@
+name: Build TCL Release
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout custom/tcl
+        uses: actions/checkout@v4
+        with:
+          ref: custom/tcl
+          fetch-depth: 0
+
+      - name: Sync with upstream Gathin23/cleanyourtv
+        id: sync
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Gathin23/cleanyourtv.git || true
+          git fetch upstream main
+          NEW_COMMITS=$(git rev-list --count HEAD..upstream/main)
+          echo "new_commits=$NEW_COMMITS" >> "$GITHUB_OUTPUT"
+          if [ "$NEW_COMMITS" -gt 0 ]; then
+            git merge upstream/main --no-edit
+            git push origin custom/tcl
+          fi
+
+      - name: Check if build needed
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ steps.sync.outputs.new_commits }}" -gt 0 ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            LATEST_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""' || true)
+            if [ -z "$LATEST_TAG" ]; then
+              echo "should_build=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Set up JDK 17
+        if: steps.gate.outputs.should_build == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        if: steps.gate.outputs.should_build == 'true'
+        uses: android-actions/setup-android@v3
+
+      - name: Restore debug keystore
+        if: steps.gate.outputs.should_build == 'true'
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+
+      - name: Bump versionCode and build release APK
+        if: steps.gate.outputs.should_build == 'true'
+        id: build
+        run: |
+          BASE_VC=$(grep -oP 'versionCode\s+\K\d+' launcher/app/build.gradle)
+          NEW_VC=$((BASE_VC + GITHUB_RUN_NUMBER))
+          VERSION_NAME=$(grep -oP "versionName\s+['\"]\K[^'\"]+" launcher/app/build.gradle)
+          sed -i "s/versionCode\s\+[0-9]\+/versionCode $NEW_VC/" launcher/app/build.gradle
+          echo "version_code=$NEW_VC" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          cd launcher
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --console=plain
+          APK_NAME="CleanYourTV-tcl-${VERSION_NAME}-vc${NEW_VC}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "../${APK_NAME}"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        if: steps.gate.outputs.should_build == 'true'
+        run: |
+          TAG="tcl-v${{ steps.build.outputs.version_name }}-vc${{ steps.build.outputs.version_code }}"
+          TITLE="CleanYourTV ${{ steps.build.outputs.version_name }} (vc${{ steps.build.outputs.version_code }})"
+          gh release create "$TAG" "${{ steps.build.outputs.apk_name }}" \
+            --title "$TITLE" \
+            --notes "Synced with Gathin23/cleanyourtv main on custom/tcl (signed with TCL debug keystore)."
+        env:
+          GH_TOKEN: ${{ github.token }}

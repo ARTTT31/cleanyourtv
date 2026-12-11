@@ -3,13 +3,17 @@ package com.gathin.tvhome;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
-import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -28,13 +32,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Checks GitHub (Gathin23/cleanyourtv) for newer CleanYourTV releases or main branch version bumps.
- * If an APK asset is attached to the release, downloads and installs it via PackageInstaller.
+ * Checks GitHub (ARTTT31/cleanyourtv) for newer custom/tcl CleanYourTV releases.
+ * Downloads the signed APK asset and installs it via PackageInstaller.
  */
 final class UpdateChecker {
 
-    private static final String RELEASES_API = "https://api.github.com/repos/Gathin23/cleanyourtv/releases/latest";
-    private static final String BUILD_GRADLE_URL = "https://raw.githubusercontent.com/Gathin23/cleanyourtv/main/launcher/app/build.gradle";
+    private static final String RELEASES_API = "https://api.github.com/repos/ARTTT31/cleanyourtv/releases/latest";
+    private static final String BUILD_GRADLE_URL = "https://raw.githubusercontent.com/ARTTT31/cleanyourtv/custom/tcl/launcher/app/build.gradle";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -91,17 +95,23 @@ final class UpdateChecker {
 
         int remoteCode = currentCode;
         String remoteVersionName = normalizeVersion(tagName);
-        try {
-            String gradle = httpGet(BUILD_GRADLE_URL, "text/plain");
-            Matcher mc = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
-            if (mc.find()) remoteCode = Integer.parseInt(mc.group(1));
-            Matcher mn = Pattern.compile("versionName\\s+['\"]([^'\"]+)['\"]").matcher(gradle);
-            if (mn.find()) remoteVersionName = mn.group(1);
-        } catch (Exception ignored) {
+        Matcher tagVc = Pattern.compile("vc(\\d+)").matcher(tagName);
+        if (tagVc.find()) {
+            remoteCode = Integer.parseInt(tagVc.group(1));
+        } else {
+            try {
+                String gradle = httpGet(BUILD_GRADLE_URL, "text/plain");
+                Matcher mc = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
+                if (mc.find()) remoteCode = Integer.parseInt(mc.group(1));
+                Matcher mn = Pattern.compile("versionName\\s+['\"]([^'\"]+)['\"]").matcher(gradle);
+                if (mn.find()) remoteVersionName = mn.group(1);
+            } catch (Exception ignored) {
+            }
         }
 
-        boolean hasUpdate = remoteCode > currentCode || compareVersions(normalizeVersion(tagName), currentName) > 0
-                || compareVersions(remoteVersionName, currentName) > 0;
+        boolean hasUpdate = remoteCode > currentCode
+                || (remoteCode == currentCode && (compareVersions(normalizeVersion(tagName), currentName) > 0
+                || compareVersions(remoteVersionName, currentName) > 0));
 
         String displayRemote = !tagName.isEmpty() ? tagName : remoteVersionName;
         if (remoteCode > currentCode && !remoteVersionName.isEmpty()) {
@@ -142,6 +152,12 @@ final class UpdateChecker {
     }
 
     private static void downloadAndInstall(Activity activity, Result r) {
+        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(permIntent);
+            return;
+        }
         String label = r.apkName != null ? r.apkName : r.remoteDisplay;
         Toast.makeText(activity, activity.getString(R.string.update_downloading, label), Toast.LENGTH_LONG).show();
         EXECUTOR.execute(() -> {
@@ -160,6 +176,48 @@ final class UpdateChecker {
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                         PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 int sessionId = installer.createSession(params);
+                String action = activity.getPackageName() + ".INSTALL_RESULT_" + sessionId;
+                Context appCtx = activity.getApplicationContext();
+                BroadcastReceiver receiver = new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                            if (confirm != null) {
+                                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                appCtx.startActivity(confirm);
+                            }
+                            return;
+                        }
+                        try {
+                            appCtx.unregisterReceiver(this);
+                        } catch (Exception ignored) {
+                        }
+                        if (status == PackageInstaller.STATUS_SUCCESS) {
+                            MAIN.post(() -> Toast.makeText(appCtx, R.string.update_installing, Toast.LENGTH_SHORT).show());
+                        } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                            String err = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                            String msg = err != null && !err.isEmpty() ? err : ("status " + status);
+                            MAIN.post(() -> {
+                                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                                    new AlertDialog.Builder(activity)
+                                            .setTitle(R.string.update_title)
+                                            .setMessage(activity.getString(R.string.update_error, msg))
+                                            .setPositiveButton(R.string.update_close, null)
+                                            .show();
+                                }
+                            });
+                        }
+                    }
+                };
+                IntentFilter filter = new IntentFilter(action);
+                if (Build.VERSION.SDK_INT >= 33) {
+                    appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    appCtx.registerReceiver(receiver, filter);
+                }
+
                 try (PackageInstaller.Session session = installer.openSession(sessionId);
                      InputStream in = conn.getInputStream();
                      OutputStream out = session.openWrite("update.apk", 0, -1)) {
@@ -169,12 +227,12 @@ final class UpdateChecker {
                         out.write(buf, 0, read);
                     }
                     session.fsync(out);
-                    Intent intent = new Intent(activity, MainActivity.class);
+                    Intent intent = new Intent(action).setPackage(activity.getPackageName());
                     int flags = Build.VERSION.SDK_INT >= 31
                             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE
                             : PendingIntent.FLAG_UPDATE_CURRENT;
-                    PendingIntent pi = PendingIntent.getActivity(activity, sessionId, intent, flags);
-                    MAIN.post(() -> Toast.makeText(activity, R.string.update_installing, Toast.LENGTH_SHORT).show());
+                    PendingIntent pi = PendingIntent.getBroadcast(appCtx, sessionId, intent, flags);
+                    MAIN.post(() -> Toast.makeText(appCtx, R.string.update_installing, Toast.LENGTH_SHORT).show());
                     session.commit(pi.getIntentSender());
                 }
             } catch (Exception e) {
