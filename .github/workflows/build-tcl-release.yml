@@ -83,11 +83,11 @@ jobs:
         run: |
           TAG="tcl-v${{ steps.build.outputs.version_name }}-vc${{ steps.build.outputs.version_code }}"
           TITLE="CleanYourTV ${{ steps.build.outputs.version_name }} (vc${{ steps.build.outputs.version_code }})"
-          CHANGES=$(git log -n 5 --no-merges --pretty=format:"- %s" -- launcher/ | head -c 1500 || true)
+          CHANGES=$(git log -n 6 --no-merges --pretty=format:"- %s" upstream/main -- launcher/ | head -c 1500 || true)
           if [ -z "$CHANGES" ]; then
             CHANGES="- Synced with Gathin23/cleanyourtv main"
           fi
-          NOTES=$(printf "%s\n- คงฟอนต์ Apple, ปุ่ม Power, ปุ่มอัปเดต และข้อมูล/ธีมบนทีวีครบ" "$CHANGES")
+          NOTES=$(printf "อัปเดตจาก CleanYourTV ต้นทาง:\n%s" "$CHANGES")
           gh release create "$TAG" "${{ steps.build.outputs.apk_name }}" \
             --repo "${{ github.repository }}" \
             --target "${{ github.ref_name }}" \
