@@ -414,7 +414,7 @@
                 <TextView
                     android:id="@+id/btnWifi"
                     style="@style/TopButton"
-                    android:maxWidth="180dp"
+                    android:maxWidth="130dp"
                     android:singleLine="true"
                     android:ellipsize="end"
                     android:text="@string/wifi"

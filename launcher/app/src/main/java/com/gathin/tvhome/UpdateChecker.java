@@ -201,17 +201,23 @@ final class UpdateChecker {
 
         int remoteCode = currentCode;
         String remoteVersionName = normalizeVersion(tagName);
-        Matcher tagVc = Pattern.compile("vc(\\d+)").matcher(tagName);
-        if (tagVc.find()) {
-            remoteCode = Integer.parseInt(tagVc.group(1));
+        Matcher tclTag = Pattern.compile("(?:tcl-)?v?([0-9]+(?:\\.[0-9]+)*)-vc(\\d+)").matcher(tagName);
+        if (tclTag.find()) {
+            remoteVersionName = tclTag.group(1);
+            remoteCode = Integer.parseInt(tclTag.group(2));
         } else {
-            try {
-                String gradle = httpGet(BUILD_GRADLE_URL, "text/plain");
-                Matcher mc = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
-                if (mc.find()) remoteCode = Integer.parseInt(mc.group(1));
-                Matcher mn = Pattern.compile("versionName\\s+['\"]([^'\"]+)['\"]").matcher(gradle);
-                if (mn.find()) remoteVersionName = mn.group(1);
-            } catch (Exception ignored) {
+            Matcher tagVc = Pattern.compile("vc(\\d+)").matcher(tagName);
+            if (tagVc.find()) {
+                remoteCode = Integer.parseInt(tagVc.group(1));
+            } else {
+                try {
+                    String gradle = httpGet(BUILD_GRADLE_URL, "text/plain");
+                    Matcher mc = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
+                    if (mc.find()) remoteCode = Integer.parseInt(mc.group(1));
+                    Matcher mn = Pattern.compile("versionName\\s+['\"]([^'\"]+)['\"]").matcher(gradle);
+                    if (mn.find()) remoteVersionName = mn.group(1);
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -332,33 +338,34 @@ final class UpdateChecker {
                     appCtx.registerReceiver(receiver, filter);
                 }
 
-                try (PackageInstaller.Session session = installer.openSession(sessionId);
-                     InputStream in = conn.getInputStream();
-                     OutputStream out = session.openWrite("update.apk", 0, totalBytes > 0 ? totalBytes : -1)) {
-                    byte[] buf = new byte[16384];
-                    long downloaded = 0;
-                    long lastUiUpdate = 0;
-                    int read;
-                    while ((read = in.read(buf)) != -1) {
-                        out.write(buf, 0, read);
-                        downloaded += read;
-                        long now = System.currentTimeMillis();
-                        if (totalBytes > 0 && now - lastUiUpdate > 120) {
-                            lastUiUpdate = now;
-                            int pct = (int) Math.min(100, (downloaded * 100L) / totalBytes);
-                            double dlMb = downloaded / (1024.0 * 1024.0);
-                            double totMb = totalBytes / (1024.0 * 1024.0);
-                            MAIN.post(() -> {
-                                if (dialog.isShowing()) {
-                                    progressBar.setIndeterminate(false);
-                                    progressBar.setProgress(pct);
-                                    subtext.setText(String.format(Locale.US, "%d%% (%.2f / %.2f MB)", pct, dlMb, totMb));
-                                    subtext.setVisibility(View.VISIBLE);
-                                }
-                            });
+                try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+                    try (InputStream in = conn.getInputStream();
+                         OutputStream out = session.openWrite("update.apk", 0, totalBytes > 0 ? totalBytes : -1)) {
+                        byte[] buf = new byte[16384];
+                        long downloaded = 0;
+                        long lastUiUpdate = 0;
+                        int read;
+                        while ((read = in.read(buf)) != -1) {
+                            out.write(buf, 0, read);
+                            downloaded += read;
+                            long now = System.currentTimeMillis();
+                            if (totalBytes > 0 && now - lastUiUpdate > 120) {
+                                lastUiUpdate = now;
+                                int pct = (int) Math.min(100, (downloaded * 100L) / totalBytes);
+                                double dlMb = downloaded / (1024.0 * 1024.0);
+                                double totMb = totalBytes / (1024.0 * 1024.0);
+                                MAIN.post(() -> {
+                                    if (dialog.isShowing()) {
+                                        progressBar.setIndeterminate(false);
+                                        progressBar.setProgress(pct);
+                                        subtext.setText(String.format(Locale.US, "%d%% (%.2f / %.2f MB)", pct, dlMb, totMb));
+                                        subtext.setVisibility(View.VISIBLE);
+                                    }
+                                });
+                            }
                         }
+                        session.fsync(out);
                     }
-                    session.fsync(out);
                     Intent intent = new Intent(action).setPackage(activity.getPackageName());
                     int flags = Build.VERSION.SDK_INT >= 31
                             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE
