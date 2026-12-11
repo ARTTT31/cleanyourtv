@@ -65,6 +65,8 @@ final class UpdateChecker {
         ProgressBar spinner = view.findViewById(R.id.updateSpinner);
         TextView body = view.findViewById(R.id.updateBody);
         ProgressBar progressBar = view.findViewById(R.id.updateProgressBar);
+        View notesCard = view.findViewById(R.id.updateNotesCard);
+        TextView notesText = view.findViewById(R.id.updateNotesText);
         TextView subtext = view.findViewById(R.id.updateSubtext);
         TextView btnClose = view.findViewById(R.id.btnUpdateClose);
         TextView btnInstall = view.findViewById(R.id.btnUpdateInstall);
@@ -92,7 +94,7 @@ final class UpdateChecker {
                         badge.setVisibility(result.hasUpdate ? View.VISIBLE : View.GONE);
                     }
                     if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
-                    bindResult(activity, dialog, spinner, body, progressBar, subtext, btnClose, btnInstall, result);
+                    bindResult(activity, dialog, spinner, body, progressBar, notesCard, notesText, subtext, btnClose, btnInstall, result);
                 });
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
@@ -100,6 +102,7 @@ final class UpdateChecker {
                     if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
                     spinner.setVisibility(View.GONE);
                     progressBar.setVisibility(View.GONE);
+                    notesCard.setVisibility(View.GONE);
                     subtext.setVisibility(View.GONE);
                     body.setText(activity.getString(R.string.update_error, msg));
                     btnInstall.setVisibility(View.GONE);
@@ -129,13 +132,14 @@ final class UpdateChecker {
     }
 
     private static void bindResult(Activity activity, AlertDialog dialog, ProgressBar spinner,
-                                   TextView body, ProgressBar progressBar, TextView subtext,
-                                   TextView btnClose, TextView btnInstall, Result r) {
+                                   TextView body, ProgressBar progressBar, View notesCard, TextView notesText,
+                                   TextView subtext, TextView btnClose, TextView btnInstall, Result r) {
         spinner.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
 
         if (!r.hasUpdate) {
             body.setText(activity.getString(R.string.update_up_to_date, r.currentName, r.currentCode));
+            notesCard.setVisibility(View.GONE);
             subtext.setVisibility(View.GONE);
             btnInstall.setVisibility(View.GONE);
             btnClose.requestFocus();
@@ -144,7 +148,10 @@ final class UpdateChecker {
 
         if (r.apkUrl != null) {
             body.setText(activity.getString(R.string.update_available_apk,
-                    r.remoteDisplay, r.remoteCode, r.currentName, r.currentCode, r.releaseTitle));
+                    r.remoteDisplay, r.currentName, r.currentCode));
+            String notes = formatReleaseNotes(activity, r.releaseBody);
+            notesText.setText(notes);
+            notesCard.setVisibility(View.VISIBLE);
             if (r.apkName != null) {
                 subtext.setText(r.apkName);
                 subtext.setVisibility(View.VISIBLE);
@@ -152,12 +159,15 @@ final class UpdateChecker {
                 subtext.setVisibility(View.GONE);
             }
             btnInstall.setVisibility(View.VISIBLE);
-            btnInstall.setOnClickListener(v ->
-                    downloadAndInstall(activity, dialog, spinner, body, progressBar, subtext, btnClose, btnInstall, r));
+            btnInstall.setOnClickListener(v -> {
+                notesCard.setVisibility(View.GONE);
+                downloadAndInstall(activity, dialog, spinner, body, progressBar, subtext, btnClose, btnInstall, r);
+            });
             btnInstall.requestFocus();
         } else {
             body.setText(activity.getString(R.string.update_available_source,
                     r.remoteDisplay, r.currentName + " (vc" + r.currentCode + ")", r.releaseTitle));
+            notesCard.setVisibility(View.GONE);
             subtext.setVisibility(View.GONE);
             btnInstall.setVisibility(View.GONE);
             btnClose.requestFocus();
@@ -173,6 +183,7 @@ final class UpdateChecker {
         JSONObject rel = new JSONObject(releaseJson);
         String tagName = rel.optString("tag_name", "");
         String releaseTitle = rel.optString("name", tagName);
+        String releaseBody = rel.optString("body", "");
         String apkUrl = null;
         String apkName = null;
         JSONArray assets = rel.optJSONArray("assets");
@@ -213,7 +224,31 @@ final class UpdateChecker {
             displayRemote = remoteVersionName + " (vc" + remoteCode + ")";
         }
 
-        return new Result(currentName, currentCode, displayRemote, remoteCode, releaseTitle, apkUrl, apkName, hasUpdate);
+        return new Result(currentName, currentCode, displayRemote, remoteCode, releaseTitle, releaseBody, apkUrl, apkName, hasUpdate);
+    }
+
+    private static String formatReleaseNotes(Activity activity, String rawBody) {
+        if (rawBody == null) return activity.getString(R.string.update_whats_new_fallback);
+        String trimmed = rawBody.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith("Synced with Gathin23/cleanyourtv main on custom/tcl")) {
+            return activity.getString(R.string.update_whats_new_fallback);
+        }
+        StringBuilder sb = new StringBuilder();
+        String[] lines = trimmed.split("\\r?\\n");
+        int count = 0;
+        for (String line : lines) {
+            String l = line.trim();
+            if (l.isEmpty() || l.startsWith("#")) continue;
+            if (l.startsWith("- ") || l.startsWith("* ")) {
+                l = "• " + l.substring(2).trim();
+            }
+            l = l.replace("**", "").replace("`", "");
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(l);
+            count++;
+            if (count >= 7) break;
+        }
+        return sb.length() > 0 ? sb.toString() : activity.getString(R.string.update_whats_new_fallback);
     }
 
     private static void downloadAndInstall(Activity activity, AlertDialog dialog, ProgressBar spinner,
@@ -403,17 +438,19 @@ final class UpdateChecker {
         final String remoteDisplay;
         final int remoteCode;
         final String releaseTitle;
+        final String releaseBody;
         final String apkUrl;
         final String apkName;
         final boolean hasUpdate;
 
         Result(String currentName, int currentCode, String remoteDisplay, int remoteCode,
-               String releaseTitle, String apkUrl, String apkName, boolean hasUpdate) {
+               String releaseTitle, String releaseBody, String apkUrl, String apkName, boolean hasUpdate) {
             this.currentName = currentName;
             this.currentCode = currentCode;
             this.remoteDisplay = remoteDisplay;
             this.remoteCode = remoteCode;
             this.releaseTitle = releaseTitle;
+            this.releaseBody = releaseBody;
             this.apkUrl = apkUrl;
             this.apkName = apkName;
             this.hasUpdate = hasUpdate;

@@ -162,7 +162,9 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_title">CleanYourTV Update</string>
     <string name="update_up_to_date">Already up to date (%1$s · vc%2$d).</string>
-    <string name="update_available_apk">New version %1$s (vc%2$d) is available.\nCurrent: %3$s (vc%4$d)\n\n%5$s</string>
+    <string name="update_available_apk">New update ready to install\nNew: %1$s   •   Current: %2$s (vc%3$d)</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_whats_new_fallback">• Includes latest upstream CleanYourTV updates\n• Keeps Apple fonts, Power menu &amp; custom TCL features\n• Preserves all your TV settings, themes &amp; app layout</string>
     <string name="update_available_source">New version %1$s is available on GitHub (current: %2$s).\n\nUpstream releases do not include an APK file. Run update-and-install.ps1 on your PC to pull the update, keep your custom fonts &amp; buttons, and install to the TV.\n\n%3$s</string>
     <string name="update_downloading">Downloading %1$s…</string>
     <string name="update_installing">Installing update…</string>

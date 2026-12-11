@@ -75,7 +75,9 @@
     <string name="update_checking">กำลังเช็คอัปเดต…</string>
     <string name="update_title">อัปเดต CleanYourTV</string>
     <string name="update_up_to_date">เป็นเวอร์ชันล่าสุดแล้ว (%1$s · vc%2$d)</string>
-    <string name="update_available_apk">พบเวอร์ชันใหม่ %1$s (vc%2$d)\nเวอร์ชันปัจจุบัน: %3$s (vc%4$d)\n\n%5$s</string>
+    <string name="update_available_apk">มีอัปเดตใหม่พร้อมติดตั้ง\nเวอร์ชันใหม่: %1$s   •   ปัจจุบัน: %2$s (vc%3$d)</string>
+    <string name="update_whats_new">มีอะไรใหม่ในอัปเดตนี้</string>
+    <string name="update_whats_new_fallback">• รวมอัปเดตล่าสุดจาก CleanYourTV ต้นทาง\n• คงฟอนต์ Apple, ปุ่ม Power และค่าปรับแต่งเดิมครบ\n• ข้อมูล ธีม และการจัดเรียงแอปบนทีวีไม่หาย</string>
     <string name="update_available_source">พบเวอร์ชันใหม่ %1$s บน GitHub (ปัจจุบัน: %2$s)\n\nรีโปต้นทางไม่ได้แนบไฟล์ APK ใน Release ให้รันสคริปต์ update-and-install.ps1 บนคอมเพื่อดึงอัปเดตโดยไม่ทับฟอนต์และปุ่มที่แก้ไว้\n\n%3$s</string>
     <string name="update_downloading">กำลังดาวน์โหลด %1$s…</string>
     <string name="update_installing">กำลังติดตั้งอัปเดต…</string>
