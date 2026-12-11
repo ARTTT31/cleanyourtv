@@ -184,6 +184,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private TextView greeting;
     private View clockBlock;
     private View btnUpdate;
+    private View btnUpdateContainer;
+    private View updateBadge;
     private View btnInputs;
     private View btnPower;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
@@ -846,10 +848,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
 
         btnUpdate = findViewById(R.id.btnUpdate);
+        btnUpdateContainer = findViewById(R.id.btnUpdateContainer);
+        updateBadge = findViewById(R.id.updateBadge);
         btnInputs = findViewById(R.id.btnInputs);
         View btnSettings = findViewById(R.id.btnSettings);
         btnPower = findViewById(R.id.btnPower);
-        btnUpdate.setOnClickListener(v -> UpdateChecker.check(this));
+        btnUpdate.setOnClickListener(v -> UpdateChecker.check(this, updateBadge));
         btnInputs.setOnClickListener(v -> showInputs());
         btnPower.setOnClickListener(v -> showPowerMenu());
         btnWifi.setOnClickListener(v -> openNetworkPill());
@@ -900,6 +904,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // label up to date, which the menu's Wi-Fi row shows.
             showInputsPill = false;
             btnUpdate.setVisibility(View.GONE);
+            if (btnUpdateContainer != null) btnUpdateContainer.setVisibility(View.GONE);
             btnInputs.setVisibility(View.GONE);
             btnWifi.setVisibility(View.GONE);
             ((TextView) btnSettings).setText(R.string.settings);
@@ -1152,6 +1157,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         restartIdleClock();
         promptsPaused = false;
+        UpdateChecker.checkSilent(this, updateBadge);
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
         switch (tileRefresh.onResume(packagesChangedSinceRebuild())) {
             case REBUILD:

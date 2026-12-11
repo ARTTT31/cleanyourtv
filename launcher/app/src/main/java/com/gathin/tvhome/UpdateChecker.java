@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -41,15 +42,25 @@ final class UpdateChecker {
     private static final String BUILD_GRADLE_URL = "https://raw.githubusercontent.com/ARTTT31/cleanyourtv/custom/tcl/launcher/app/build.gradle";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long SILENT_CHECK_INTERVAL_MS = 30L * 60L * 1000L;
+    private static long lastSilentCheckMs = 0L;
 
     private UpdateChecker() {}
 
     static void check(Activity activity) {
+        check(activity, null);
+    }
+
+    static void check(Activity activity, View badge) {
         Toast.makeText(activity, R.string.update_checking, Toast.LENGTH_SHORT).show();
         EXECUTOR.execute(() -> {
             try {
                 Result result = fetchLatest(activity);
+                lastSilentCheckMs = System.currentTimeMillis();
                 MAIN.post(() -> {
+                    if (badge != null) {
+                        badge.setVisibility(result.hasUpdate ? View.VISIBLE : View.GONE);
+                    }
                     if (!activity.isFinishing() && !activity.isDestroyed()) {
                         showResultDialog(activity, result);
                     }
@@ -65,6 +76,25 @@ final class UpdateChecker {
                                 .show();
                     }
                 });
+            }
+        });
+    }
+
+    static void checkSilent(Activity activity, View badge) {
+        if (badge == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSilentCheckMs < SILENT_CHECK_INTERVAL_MS) return;
+        lastSilentCheckMs = now;
+        EXECUTOR.execute(() -> {
+            try {
+                Result result = fetchLatest(activity);
+                MAIN.post(() -> {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        badge.setVisibility(result.hasUpdate ? View.VISIBLE : View.GONE);
+                    }
+                });
+            } catch (Exception ignored) {
+                // Silent check: keep existing badge state on transient network errors.
             }
         });
     }
