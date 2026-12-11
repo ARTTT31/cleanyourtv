@@ -38,7 +38,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ steps.sync.outputs.new_commits }}" -gt 0 ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
-            LATEST_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""' || true)
+            LATEST_TAG=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName // ""' || true)
             if [ -z "$LATEST_TAG" ]; then
               echo "should_build=true" >> "$GITHUB_OUTPUT"
             else
@@ -84,6 +84,8 @@ jobs:
           TAG="tcl-v${{ steps.build.outputs.version_name }}-vc${{ steps.build.outputs.version_code }}"
           TITLE="CleanYourTV ${{ steps.build.outputs.version_name }} (vc${{ steps.build.outputs.version_code }})"
           gh release create "$TAG" "${{ steps.build.outputs.apk_name }}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.ref_name }}" \
             --title "$TITLE" \
             --notes "Synced with Gathin23/cleanyourtv main on custom/tcl (signed with TCL debug keystore)."
         env:
