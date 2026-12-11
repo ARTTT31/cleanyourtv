@@ -4,7 +4,7 @@
 
 [Torna al README](../../README.it.md#cosa-offre-il-launcher)
 
-Una piccola schermata Home nativa per Android TV: **circa 575 KB**, Java semplice, pensata per TV con 1 GB di RAM.
+Una piccola schermata Home nativa per Android TV: **circa 609 KB**, Java semplice, pensata per TV con 1 GB di RAM.
 Niente sfocature, niente video, nessun permesso di rete, nessun servizio in background. Questa pagina ha i dettagli che il
 README omette: impostazioni, lingue, tasti del telecomando e come compilarlo da soli. Ogni chiave che un tema può
 impostare è in [`themes/README.md`](../../themes/README.md#keys) (in inglese), e gli interruttori facoltativi con le loro
@@ -28,7 +28,7 @@ La compilazione legge una sola proprietà di progetto, `launcherApplicationId`
 ([`launcher/app/build.gradle`](../../launcher/app/build.gradle)), e risponde `com.gathin.tvhome` quando non le
 viene passata. Esiste perché alcuni firmware accettano come Home solo un nome di pacchetto che hanno in
 elenco, quindi quegli apparecchi si compilano con un altro id: `com.ts.launcher` su uno Xiaomi del mercato
-cinese, `com.coocaa.cleanhome` su un Coocaa. `launcher/build-and-install.sh` compila e installa l'id
+cinese, `com.coocaa.tvhome` su un Coocaa. `launcher/build-and-install.sh` compila e installa l'id
 predefinito, e accetta anche l'altro da sé:
 `LAUNCHER_APPLICATION_ID=com.ts.launcher launcher/build-and-install.sh`
 (il gemello PowerShell ha `-LauncherApplicationId`) compila l'APK sotto quell'id e lo indirizza nei passi
@@ -75,6 +75,13 @@ Home** (con la libreria app) e **Info app** dove il firmware ha quella pagina. A
 e ci mette l'app; Sostituisci chiede invece l'app, e le due si scambiano di posto. Indietro torna un passo indietro, e
 dal primo passo esce dal menu. Un posto vuoto nel dock non ha menu.
 
+**Modifica dock** (la voce del menu Impostazioni, con `dock_row`) apre la stessa modalità dall'altro capo: il
+focus parte dal dock, OK su un posto attenua gli altri posti e il focus passa alla griglia, dove OK su un
+qualsiasi riquadro scambia quell'app con il posto scelto e chiude la modalità. Le frecce spostano il focus come
+sempre, e un'app sotto OK non viene mai aperta mentre la modalità è attiva. Indietro torna un passo indietro -
+dalla scelta dell'app a quella del posto, poi fuori dalla modalità - e uscire dalla modalità è dove si salva il
+nuovo ordine, quindi due volte Indietro è un'uscita senza scambio.
+
 La pagina del launcher ha queste righe, dall'alto in basso:
 
 - **Riordina le app**, solo con `launcher_settings_button`, la stessa del menu.
@@ -104,9 +111,9 @@ della home.
 
 ## Lingue
 
-Inglese, tedesco, danese, spagnolo, spagnolo latinoamericano, catalano, francese, russo, serbo (latino), polacco, ceco,
+Inglese, tedesco, danese, spagnolo, spagnolo latinoamericano, catalano, francese, russo, serbo (latino), sloveno, polacco, ceco,
 italiano, portoghese, turco, arabo, ebraico, cinese semplificato, cinese tradizionale (Taiwan), thailandese, finlandese,
-vietnamita, bengalese, indonesiano, norvegese bokmål, svedese, olandese, uzbeco (latino), ucraino, coreano e asturiano.
+vietnamita, bengalese, indonesiano, norvegese bokmål, svedese, olandese, uzbeco (latino), ucraino, giapponese, coreano, asturiano, ungherese, greco e slovacco.
 Il launcher segue la lingua della TV. Da Android 13 si può impostare una lingua solo per il launcher:
 `tools/tv.py 'cmd locale set-app-locales com.gathin.tvhome --locales ca'`.
 

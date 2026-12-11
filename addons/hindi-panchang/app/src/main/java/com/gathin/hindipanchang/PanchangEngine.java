@@ -593,9 +593,13 @@ final class PanchangEngine {
         // Festivals & Sticky Vrat Status
         List<String> festivalsHi = new ArrayList<>();
         List<String> festivalsEn = new ArrayList<>();
+        boolean makarSankranti = date.getMonthValue() == 1
+                && sunEntersSidereal(date, sunsetMin, zone, 270.0);
+        boolean meshaSankranti = date.getMonthValue() == 4
+                && sunEntersSidereal(date, sunsetMin, zone, 0.0);
         boolean isMajor = populateFestivals(
                 date, isAdhikMaas ? -1 : monthIndex, monthIndex, isShukla, pakshaTithiNum, tithiIndex,
-                sunSidereal, weekdayIndex, festivalsHi, festivalsEn
+                makarSankranti, meshaSankranti, weekdayIndex, festivalsHi, festivalsEn
         );
 
         boolean hasVratBanner = false;
@@ -683,11 +687,10 @@ final class PanchangEngine {
     /** monthIndex is -1 in an adhik month, whose days keep no month-keyed festival. */
     private static boolean populateFestivals(
             LocalDate date, int monthIndex, int monthNameIndex, boolean isShukla, int pakshaTithi, int tithiIndex,
-            double sunSidereal, int weekdayIndex, List<String> hi, List<String> en) {
+            boolean makarSankranti, boolean meshaSankranti, int weekdayIndex, List<String> hi, List<String> en) {
         boolean major = false;
 
-        if (date.getMonthValue() == 1 && ((date.getDayOfMonth() == 14 && sunSidereal >= 269.7)
-                || (date.getDayOfMonth() == 15 && sunSidereal >= 270.0 && sunSidereal < 270.7))) {
+        if (makarSankranti) {
             hi.add("मकर संक्रांति / उत्तरायण");
             en.add("Makar Sankranti / Uttarayan");
             major = true;
@@ -696,7 +699,7 @@ final class PanchangEngine {
             hi.add("लोहड़ी");
             en.add("Lohri");
         }
-        if (date.getMonthValue() == 4 && (date.getDayOfMonth() == 13 || date.getDayOfMonth() == 14) && sunSidereal < 2.0) {
+        if (meshaSankranti) {
             hi.add("बैसाखी / मेष संक्रांति");
             en.add("Baisakhi / Mesha Sankranti");
             major = true;
@@ -1044,6 +1047,18 @@ final class PanchangEngine {
         return 0.5 * (low + high);
     }
 
+    /** True when the Sun's sidereal longitude reaches target between the previous sunset and this day's sunset. */
+    private static boolean sunEntersSidereal(LocalDate date, int sunsetMin, ZoneId zone, double target) {
+        ZonedDateTime sunsetZdt = date.atStartOfDay().plusMinutes(sunsetMin).atZone(zone);
+        double jdSunset = toJulianDay(sunsetZdt.toInstant().getEpochSecond());
+        return siderealOffset(jdSunset, target) >= 0 && siderealOffset(jdSunset - 1.0, target) < 0;
+    }
+
+    /** Signed angle in [-180, 180) from target to the Sun's sidereal longitude. */
+    private static double siderealOffset(double jd, double target) {
+        return norm360(solarLongitude(jd) - lahiriAyanamsa(jd) - target + 180.0) - 180.0;
+    }
+
     /**
      * Computes local Sunrise and Sunset in minutes from midnight for (lat, lon, zone).
      */
@@ -1075,18 +1090,15 @@ final class PanchangEngine {
      * by sampling lunar altitude and interpolating horizon crossings.
      */
     private static int[] computeMoonriseMoonset(LocalDate date, int sunriseMin, double lat, double lon, ZoneId zone) {
-        long startEpochSec = date.atStartOfDay(zone).toEpochSecond();
-        double jd0 = toJulianDay(startEpochSec);
         int riseMin = -1;
         int setMin = -1;
 
         int startMin = Math.max(0, sunriseMin);
         int endMin = startMin + 1440;
-        double prevAlt = lunarAltitudeDeg(jd0 + (startMin / 1440.0), lat, lon) - 0.125;
+        double prevAlt = lunarAltitudeDeg(wallMinuteJd(date, startMin, zone), lat, lon) - 0.125;
         int stepMinutes = 10;
         for (int m = startMin + stepMinutes; m <= endMin; m += stepMinutes) {
-            double jd = jd0 + (m / 1440.0);
-            double currAlt = lunarAltitudeDeg(jd, lat, lon) - 0.125;
+            double currAlt = lunarAltitudeDeg(wallMinuteJd(date, m, zone), lat, lon) - 0.125;
             if (prevAlt <= 0.0 && currAlt > 0.0 && riseMin < 0) {
                 double frac = -prevAlt / (currAlt - prevAlt);
                 riseMin = (int) Math.round((m - stepMinutes) + frac * stepMinutes);
@@ -1097,6 +1109,10 @@ final class PanchangEngine {
             prevAlt = currAlt;
         }
         return new int[]{riseMin, setMin};
+    }
+
+    private static double wallMinuteJd(LocalDate date, int minutes, ZoneId zone) {
+        return toJulianDay(date.atStartOfDay().plusMinutes(minutes).atZone(zone).toInstant().getEpochSecond());
     }
 
     private static double lunarAltitudeDeg(double jd, double lat, double lon) {
