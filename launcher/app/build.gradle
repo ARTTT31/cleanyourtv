@@ -19,6 +19,13 @@ android {
         manifestPlaceholders = [bootListing: providers.gradleProperty('bootListing').getOrElse('false')]
     }
 
+    signingConfigs {
+        debug {
+            def ks = new File(System.getProperty('user.home'), '.android/debug.keystore')
+            if (ks.exists()) storeFile ks
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.

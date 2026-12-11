@@ -59,7 +59,10 @@ jobs:
         if: steps.gate.outputs.should_build == 'true'
         run: |
           mkdir -p ~/.android
-          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+          printf '%s' "${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}" | tr -d '\r\n' | base64 -d > ~/.android/debug.keystore
+          SHA1=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -oP 'SHA1:\s*\K[0-9A-F:]+' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          echo "Keystore SHA1: $SHA1"
+          test "$SHA1" = "05d06ab377c6ca7bda64c86bd84396ad5e693404"
 
       - name: Bump versionCode and build release APK
         if: steps.gate.outputs.should_build == 'true'
