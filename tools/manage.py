@@ -859,7 +859,8 @@ def colour_value(key, text):
             return value
         if not value:
             sys.exit("background_color takes #RRGGBB or an Android colour name, so an empty string cannot be "
-                     "read by Color.parseColor() and would stop Config.load(). Nothing was written or pushed.")
+                     "read by Color.parseColor(). Config.color() would keep the colour the theme already had. "
+                     "Nothing was written or pushed.")
         sys.exit(f"background_color takes #RRGGBB or an Android colour name, so {text!r} is not one "
                  f"Color.parseColor() reads. Config.color() would keep the colour the theme already had. "
                  f"Nothing was written or pushed.")
@@ -1275,9 +1276,19 @@ def theme_config(folder):
     pushed, rather than a JSONDecodeError traceback from halfway through the command.
     """
     path = folder / "config.json"
-    if not path.is_file():
-        return {}, None            # a folder of their own with no config.json yet: set starts the file
     try:
+        # On Python 3.14 is_file() also returns False on I/O errors. Starting from an empty
+        # object then loses every other setting if the subsequent write succeeds.
+        try:
+            mode = path.stat().st_mode
+        except FileNotFoundError:
+            return {}, None  # a new theme or a dangling config link
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                return {}, f"cannot write {path}: {reason(e)}. Nothing was pushed."
+            raise
+        if not stat.S_ISREG(mode):
+            return {}, f"{path} is not a file. Nothing was written or pushed."
         text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as e:
         return {}, f"cannot read {path}: {reason(e)}. Nothing was written or pushed."
@@ -1600,9 +1611,15 @@ def cmd_set(key, value, theme_folder):
         problem = moods_problem(parsed, folder)
         if problem:
             sys.exit(f"{key} takes {item.get('type')}, and {problem}. Nothing was written or pushed.")
-    command = theme_command(folder)
     data[key] = parsed
     f = folder / "config.json"
+    # Check the complete config after replacing the key: a pre-existing escape in a different
+    # value or object key can still make UTF-8 encoding fail, even though the new value is valid.
+    bad = lone_surrogate(data)
+    if bad is not None:
+        sys.exit(f"{f} still holds the lone surrogate U+{ord(bad):04X}: a JSON \\uXXXX escape for half a pair. "
+                 f"Correct it before saving the theme as UTF-8. Nothing was written or pushed.")
+    command = theme_command(folder)
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     size = len(text.replace("\n", os.linesep).encode("utf-8"))
     # Config.read(File) ignores the whole overlay above this limit, not just the edited key.
